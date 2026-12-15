@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-15
+
 ### Added
 
 - `BackupConfigs` endpoint (`client.backup_configs`): `list` by workspace or
