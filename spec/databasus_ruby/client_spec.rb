@@ -37,6 +37,7 @@ RSpec.describe DatabasusRuby::Client do
       expect(instance.databases).to be_a(DatabasusRuby::Databases)
       expect(instance.databases).to be(instance.databases)
       expect(instance.auth).to be_a(DatabasusRuby::Auth)
+      expect(instance.backup_configs).to be_a(DatabasusRuby::BackupConfigs)
       expect(instance.backups).to be_a(DatabasusRuby::Backups)
       expect(instance.notifiers).to be_a(DatabasusRuby::Notifiers)
       expect(instance.restores).to be_a(DatabasusRuby::Restores)

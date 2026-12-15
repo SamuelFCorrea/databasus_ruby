@@ -41,6 +41,10 @@ module DatabasusRuby
       @auth ||= Auth.new(self)
     end
 
+    def backup_configs
+      @backup_configs ||= BackupConfigs.new(self)
+    end
+
     def backups
       @backups ||= Backups.new(self)
     end

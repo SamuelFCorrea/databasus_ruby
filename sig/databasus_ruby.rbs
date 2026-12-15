@@ -92,6 +92,7 @@ module DatabasusRuby
   class Database < Record
     def backups: (**untyped filters) -> Collection
     def backup: () -> Object
+    def backup_config: () -> Object
   end
 
   class Collection
@@ -135,7 +136,7 @@ module DatabasusRuby
 
     def http_get: (String path, ?payload? params) -> untyped
     def http_post: (String path, ?payload? body, ?params: payload?) -> untyped
-    def http_put: (String path, ?payload? body, ?params: payload?) -> untyped
+    def http_put: (String path, ?payload? body, ?params: payload?, ?keep_nils: bool) -> untyped
     def http_delete: (String path, ?payload? params) -> untyped
     def object: (untyped response, ?as: singleton(Object)) -> Object
     def collection: (untyped response, ?as: singleton(Object)) -> Collection
@@ -162,6 +163,7 @@ module DatabasusRuby
 
     def connection: () -> untyped
     def auth: () -> Auth
+    def backup_configs: () -> BackupConfigs
     def backups: () -> Backups
     def databases: () -> Databases
     def notifiers: () -> Notifiers
@@ -216,6 +218,30 @@ module DatabasusRuby
     def authorize: (Object result) -> Object
   end
 
+  class BackupConfigs < Object
+    include Endpoint
+
+    ENCRYPTIONS: Array[String]
+    SETTINGS_TYPES: Array[String]
+    SCHEDULE_TYPES: Array[String]
+    LOGICAL_RETENTION_POLICIES: Array[String]
+    PHYSICAL_RETENTION_POLICIES: Array[String]
+    RETENTION_PERIODS: Array[String]
+    NOTIFICATION_TRIGGERS: Array[String]
+    READ_ONLY_KEYS: Array[String]
+
+    def list: (?workspace_id: String?, ?storage_id: String?, ?limit: Integer?, ?after: String?) -> Collection
+    alias all list
+    def get: (String database_id) -> Object
+    alias find get
+    def update: (String database_id, ?(payload | Object)? config, **untyped changes) -> Object
+    alias save update
+
+    private
+
+    def stringify_keys: ((payload | Object)? attributes) -> Hash[String, untyped]
+  end
+
   class Backups < Object
     include Endpoint
 
@@ -261,6 +287,7 @@ module DatabasusRuby
     def connected?: (String id) -> bool
     def backups: (String id, **untyped filters) -> Collection
     def backup: (String id) -> Object
+    def backup_config: (String id) -> Object
   end
 
   class Notifiers < Object

@@ -7,6 +7,7 @@ RSpec.describe DatabasusRuby do
 
   it "autoloads every endpoint domain" do
     expect(described_class::Auth).to be < described_class::Object
+    expect(described_class::BackupConfigs).to be < described_class::Object
     expect(described_class::Backups).to be < described_class::Object
     expect(described_class::Databases).to be < described_class::Object
     expect(described_class::Notifiers).to be < described_class::Object

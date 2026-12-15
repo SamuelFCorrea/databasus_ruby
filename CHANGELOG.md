@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-15
+
+### Added
+
+- `BackupConfigs` endpoint (`client.backup_configs`): `list` by workspace or
+  storage, `get` and `update` of a database's backup config. `update` takes a
+  config read with `get` plus the fields to change, drops the read-only
+  `databaseId` / `cleanup`, and sends a `nil` `storageId` as null.
+- `Database#backup_config` and `Databases#backup_config(id)`.
+
 ## [0.2.0] - 2026-11-13
 
 Targets the REST API of Databasus 3.65 and later. Databasus 3.65 replaced its

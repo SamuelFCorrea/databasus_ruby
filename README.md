@@ -150,6 +150,29 @@ File.binwrite(filename, contents)
 `#download` mints a short-lived token and streams the file in one step; use
 `#download_token` and `#file` if you need the two halves separately.
 
+### Backup configs
+
+Each database has one backup config (schedule, retention, storage,
+encryption), addressed by the database's id.
+
+```ruby
+config = client.backup_configs.get(database.id)     # or database.backup_config
+config.settings.type                                 # => "LOGICAL" or "PHYSICAL"
+config.settings.schedule.time_of_day                 # => "04:00" (UTC)
+config.cleanup.pending_file_count                    # read-only
+
+# PUT replaces the whole config: pass the one you read and the fields to change.
+client.backup_configs.update(database.id, config, isBackupsEnabled: false)
+client.backup_configs.update(database.id, config, storageId: nil)   # sent as null
+
+client.backup_configs.list(workspace_id: workspace.id)   # saved configs only
+client.backup_configs.list(storage_id: storage.id)       # configs writing to a storage
+```
+
+Changes merge at the top level, so a new `settings` must be complete. Moving a
+logical config to another storage deletes the database's logical backups, and
+raises `DatabasusRuby::ConflictError` while one of them is running.
+
 ### Storages and notifiers
 
 Both use a single save endpoint for create and update — include `id` in the
@@ -278,11 +301,12 @@ missing something it needs, such as a workspace id.
 
 Implemented: `auth`, `users` (including user management and instance settings),
 `workspaces` (including membership and audit logs), `databases`, `backups`
-(logical), `storages`, `notifiers`.
+(logical), `backup_configs` (logical and physical), `restores`, `storages`,
+`notifiers`.
 
-Not yet wrapped: physical backups and their configs, logical backup configs,
-restores, verifications and verification agents/configs, healthchecks, disk
-usage, global audit logs and the `system/*` endpoints. The client is ready for
+Not yet wrapped: physical backups, verifications and verification
+agents/configs, healthchecks, disk usage, global audit logs and the `system/*`
+endpoints. The client is ready for
 them — each is a new class in `lib/databasus_ruby/objects/` plus an accessor on
 `Client`.
 
