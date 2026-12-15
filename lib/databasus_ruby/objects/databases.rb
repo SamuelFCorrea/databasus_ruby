@@ -78,13 +78,17 @@ module DatabasusRuby
     end
 
     # The backups of one database by id. A database returned by this endpoint
-    # answers the same two methods without the id — see Database.
+    # answers the same methods without the id — see Database.
     def backups(id, **filters)
       client.backups.list(database_id: require_id(id), **filters)
     end
 
     def backup(id)
       client.backups.create(database_id: require_id(id))
+    end
+
+    def backup_config(id)
+      client.backup_configs.get(id)
     end
   end
 end

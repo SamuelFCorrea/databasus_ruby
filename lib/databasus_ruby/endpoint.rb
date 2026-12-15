@@ -35,8 +35,10 @@ module DatabasusRuby
       client.request(:post, path, body: compact(body), params: params)
     end
 
-    def http_put(path, body = nil, params: nil)
-      client.request(:put, path, body: compact(body), params: params)
+    # `keep_nils: true` sends nil values as null, for full-replacement bodies
+    # whose nullable fields must be present.
+    def http_put(path, body = nil, params: nil, keep_nils: false)
+      client.request(:put, path, body: keep_nils ? body : compact(body), params: params)
     end
 
     def http_delete(path, params = nil)

@@ -33,6 +33,7 @@ module DatabasusRuby
   autoload :ServerError, "databasus_ruby/error"
 
   autoload :Auth, "databasus_ruby/objects/auth"
+  autoload :BackupConfigs, "databasus_ruby/objects/backup_configs"
   autoload :Backups, "databasus_ruby/objects/backups"
   autoload :Databases, "databasus_ruby/objects/databases"
   autoload :Notifiers, "databasus_ruby/objects/notifiers"
