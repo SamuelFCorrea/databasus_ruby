@@ -28,6 +28,46 @@ RSpec.describe DatabasusRuby::Client do
       expect(client.inspect).not_to include("test-token")
       expect(client(api_key: nil).inspect).to include("api_key=nil")
     end
+
+    it "never leaks the session through inspect" do
+      inspected = client(api_key: nil, session: "sess-secret").inspect
+
+      expect(inspected).to include("session=[FILTERED]")
+      expect(inspected).not_to include("sess-secret")
+    end
+  end
+
+  describe "DatabasusRuby::SessionCookie.read" do
+    def read(response)
+      DatabasusRuby::SessionCookie.read(response)
+    end
+
+    def response_with(set_cookie)
+      headers = Faraday::Utils::Headers.new
+      headers["Set-Cookie"] = set_cookie unless set_cookie.nil?
+      instance_double(Faraday::Response, headers: headers)
+    end
+
+    it "reads the session from the cookie's value" do
+      expect(read(response_with(session_cookie("abc.DEF_1")["Set-Cookie"]))).to eq("abc.DEF_1")
+    end
+
+    it "finds the session among other cookies without splitting their Expires date" do
+      header = "other=1; Expires=Sat, 19 Dec 2026 16:00:00 GMT, databasus_session=xyz; Path=/"
+
+      expect(read(response_with(header))).to eq("xyz")
+    end
+
+    it "answers an empty string when the response deletes the cookie" do
+      header = "databasus_session=; Path=/; Max-Age=0; HttpOnly"
+
+      expect(read(response_with(header))).to eq("")
+    end
+
+    it "answers nil when the response does not set it" do
+      expect(read(response_with("other=1"))).to be_nil
+      expect(read(response_with(nil))).to be_nil
+    end
   end
 
   describe "endpoint accessors" do
@@ -56,6 +96,34 @@ RSpec.describe DatabasusRuby::Client do
       expect(stub).to have_been_requested
       expect(WebMock).to have_requested(:get, api_url("users/u1"))
         .with(headers: { "Authorization" => "Bearer test-token" })
+    end
+
+    it "sends the session as the databasus_session cookie" do
+      stub_api(:get, "users/u1", body: { "id" => "u1" })
+
+      client(api_key: nil, session: "sess-1").request(:get, "users/u1")
+
+      expect(WebMock).to(have_requested(:get, api_url("users/u1")).with do |request|
+        request.headers["Cookie"] == "databasus_session=sess-1" && !request.headers.key?("Authorization")
+      end)
+    end
+
+    it "keeps the session the server renews" do
+      stub_api(:get, "users/u1", body: { "id" => "u1" }, headers: session_cookie("sess-2"))
+      instance = client(api_key: nil, session: "sess-1")
+
+      instance.request(:get, "users/u1")
+
+      expect(instance.session).to eq("sess-2")
+    end
+
+    it "forgets the session the server deletes, even on an error answer" do
+      stub_api(:get, "users/u1", status: 401, body: { "detail" => "no session", "code" => "unauthenticated" },
+                                 headers: { "Set-Cookie" => "databasus_session=; Path=/; Max-Age=0" })
+      instance = client(api_key: nil, session: "sess-1")
+
+      expect { instance.request(:get, "users/u1") }.to raise_error(DatabasusRuby::AuthenticationError)
+      expect(instance.session).to be_nil
     end
 
     it "omits the Authorization header when no api key is set" do

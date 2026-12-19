@@ -40,6 +40,47 @@ RSpec.describe DatabasusRuby::Auth do
         .with(headers: { "Authorization" => "Bearer jwt-1" })
     end
 
+    context "with Databasus 3.80+ (session cookie)" do
+      let(:completed_with_cookie) { { "outcome" => "COMPLETED", "userId" => "u1" } }
+
+      it "installs the databasus_session cookie and sends it on later calls" do
+        stub_api(:post, "sessions", body: completed_with_cookie, headers: session_cookie("sess-1"))
+        stub_api(:get, "users/u1", body: { "id" => "u1" })
+        instance = client(api_key: nil)
+
+        result = instance.auth.signin(email: "me@example.com", password: "secret")
+        instance.users.get("u1")
+
+        expect(result.user_id).to eq("u1")
+        expect(instance.session).to eq("sess-1")
+        expect(WebMock).to(have_requested(:get, api_url("users/u1"))
+          .with { |request| request.headers["Cookie"] == "databasus_session=sess-1" })
+      end
+
+      it "drops a stale api key so only the session is sent" do
+        stub_api(:post, "sessions", body: completed_with_cookie, headers: session_cookie("sess-1"))
+
+        instance = client(api_key: "old-jwt")
+        instance.auth.signin(email: "me@example.com", password: "secret")
+
+        expect(instance.api_key).to be_nil
+      end
+
+      %w[AUTHENTICATOR_CODE_REQUIRED AUTHENTICATOR_SETUP_REQUIRED].each do |outcome|
+        it "raises SignInAuthenticatorRequiredError on #{outcome}" do
+          stub_api(:post, "sessions", body: { "outcome" => outcome, "pendingSignInId" => "ps-9" })
+          instance = client(api_key: nil)
+
+          expect { instance.auth.signin(email: "me@example.com", password: "secret") }
+            .to raise_error(DatabasusRuby::SignInAuthenticatorRequiredError) do |error|
+              expect(error.outcome).to eq(outcome)
+              expect(error.pending_sign_in_id).to eq("ps-9")
+            end
+          expect(instance.session).to be_nil
+        end
+      end
+    end
+
     it "raises SignInCodeRequiredError when the account needs the emailed code" do
       stub_api(:post, "sessions", body: {
                  "outcome" => "CODE_REQUIRED", "pendingSignInId" => "ps-1", "email" => "me@example.com"
@@ -55,11 +96,11 @@ RSpec.describe DatabasusRuby::Auth do
       expect(instance.api_key).to be_nil
     end
 
-    it "raises when the response carries no token" do
+    it "raises when the response carries neither a session cookie nor a token" do
       stub_api(:post, "sessions", body: { "outcome" => "COMPLETED", "userId" => "u1" })
 
       expect { client.auth.signin(email: "me@example.com", password: "secret") }
-        .to raise_error(DatabasusRuby::Error, /did not return a token/)
+        .to raise_error(DatabasusRuby::Error, /without a session cookie or a token/)
     end
 
     it "lets the 401 problem through with its code" do
@@ -130,11 +171,37 @@ RSpec.describe DatabasusRuby::Auth do
         .with(body: { "email" => "new@example.com", "name" => "New", "password" => "secret" })
     end
 
-    it "raises when the response carries no token" do
+    it "raises when the response carries neither a session cookie nor a token" do
       stub_api(:post, "users", status: 201, body: { "userId" => "u2" })
 
       expect { client.auth.signup(email: "new@example.com", name: "New", password: "secret") }
-        .to raise_error(DatabasusRuby::Error, /did not return a token/)
+        .to raise_error(DatabasusRuby::Error, /without a session cookie or a token/)
+    end
+  end
+
+  describe "#signout" do
+    it "posts to /sign-outs with the session and forgets it" do
+      stub_request(:post, api_url("sign-outs"))
+        .to_return(status: 204, body: "", headers: { "Set-Cookie" => "databasus_session=; Path=/; Max-Age=0" })
+      instance = client(api_key: nil, session: "sess-1")
+
+      expect(instance.auth.signout).to be(true)
+      expect(instance.session).to be_nil
+      expect(WebMock).to(have_requested(:post, api_url("sign-outs"))
+        .with { |request| request.headers["Cookie"] == "databasus_session=sess-1" })
+    end
+
+    it "forgets the session even when the server refuses the sign-out" do
+      stub_api(:post, "sign-outs", status: 401, body: { "detail" => "no session", "code" => "unauthenticated" })
+      instance = client(api_key: nil, session: "sess-1")
+
+      expect { instance.auth.signout }.to raise_error(DatabasusRuby::AuthenticationError)
+      expect(instance.session).to be_nil
+    end
+
+    it "sends nothing without a session" do
+      expect(client.auth.signout).to be(true)
+      expect(WebMock).not_to have_requested(:post, api_url("sign-outs"))
     end
   end
 

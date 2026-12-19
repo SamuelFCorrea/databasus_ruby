@@ -21,6 +21,21 @@ module DatabasusRuby
     end
   end
 
+  # Raised by Auth#signin when the account signs in with an authenticator app:
+  # `outcome` is AUTHENTICATOR_CODE_REQUIRED (an app is connected) or
+  # AUTHENTICATOR_SETUP_REQUIRED (the instance requires one and the account
+  # has none yet). An unattended client cannot answer either; use an account
+  # without a second factor.
+  class SignInAuthenticatorRequiredError < Error
+    attr_reader :outcome, :pending_sign_in_id
+
+    def initialize(outcome:, pending_sign_in_id:)
+      @outcome = outcome
+      @pending_sign_in_id = pending_sign_in_id
+      super("sign-in needs an authenticator app code (#{outcome}, pending sign-in #{pending_sign_in_id})")
+    end
+  end
+
   # Raised when Databasus answers with a non-successful status code.
   #
   # Databasus answers errors as RFC 9457 problems:

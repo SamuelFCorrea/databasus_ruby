@@ -9,17 +9,23 @@ module DatabasusRuby
   #   client.databases.list(workspace_id: id)
   #
   # Targets the Databasus REST API introduced in 3.65 (OpenAPI, cursor
-  # pagination, RFC 9457 problem responses). `api_key` is sent as
-  # `Authorization: Bearer <api_key>`; Auth#signin installs the session token
-  # there.
+  # pagination, RFC 9457 problem responses).
+  #
+  # Databasus 3.80 and later keep a sign-in as a server-side session in the
+  # `databasus_session` cookie: Auth#signin stores it as `session` and every
+  # request sends it back as `Cookie`. A response that renews or deletes the
+  # cookie updates `session`. Earlier versions answered a JWT instead, which
+  # Auth#signin installs as `api_key` and requests send as
+  # `Authorization: Bearer <api_key>`.
   class Client
     attr_reader :adapter, :url
-    attr_accessor :api_key, :workspace_id
+    attr_accessor :api_key, :session, :workspace_id
 
-    def initialize(api_key: nil, url: nil, workspace_id: nil, adapter: Faraday.default_adapter)
+    def initialize(api_key: nil, session: nil, url: nil, workspace_id: nil, adapter: Faraday.default_adapter)
       raise ConfigurationError, "url is required" if url.nil? || url.to_s.empty?
 
       @api_key = api_key
+      @session = session
       @adapter = adapter
       @url = normalize_url(url)
       @workspace_id = workspace_id
@@ -90,6 +96,7 @@ module DatabasusRuby
         prepare(req, params: params, headers: headers)
         req.body = body unless body.nil?
       end
+      remember_session(response)
 
       raise APIError.from_response(response) unless response.success?
 
@@ -106,6 +113,7 @@ module DatabasusRuby
         # Faraday streams only when on_data is a Proc (RequestOptions#stream_response?).
         req.options.on_data = sink.to_proc
       end
+      remember_session(response)
       return sink.written if response.success?
 
       raise APIError.from_response(response, body: sink.decoded_error_body)
@@ -147,7 +155,7 @@ module DatabasusRuby
 
     def inspect
       "#<#{self.class.name} url=#{url.inspect} workspace_id=#{workspace_id.inspect} " \
-        "api_key=#{api_key.nil? ? "nil" : "[FILTERED]"}>"
+        "api_key=#{api_key.nil? ? "nil" : "[FILTERED]"} session=#{session.nil? ? "nil" : "[FILTERED]"}>"
     end
 
     private
@@ -159,9 +167,16 @@ module DatabasusRuby
 
     def request_headers(extra)
       headers = {}
-      headers["Authorization"] = "Bearer #{api_key}" unless api_key.nil? || api_key.to_s.empty?
-      headers.update(extra) if extra
-      headers
+      headers["Cookie"] = SessionCookie.header(session) unless session.to_s.empty?
+      headers["Authorization"] = "Bearer #{api_key}" unless api_key.to_s.empty?
+      extra ? headers.merge(extra) : headers
+    end
+
+    # Keeps the session cookie the server renews, and forgets it once the
+    # server deletes it (a sign-out).
+    def remember_session(response)
+      value = SessionCookie.read(response)
+      self.session = value.empty? ? nil : value unless value.nil?
     end
 
     # Faraday resolves a path without a leading slash against url_prefix, so

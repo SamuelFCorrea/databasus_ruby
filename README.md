@@ -24,19 +24,25 @@ gem install databasus_ruby
 
 ### Authentication
 
-Databasus authenticates with a bearer token. For everything except the
-verification-agent endpoints that token is a user JWT, which you get by signing
-in:
+Sign in with a user's email and password:
 
 ```ruby
 client = DatabasusRuby::Client.new(url: "https://databasus.example.com/api/v1/")
 
 client.auth.signin(email: "you@example.com", password: ENV["DATABASUS_PASSWORD"])
 client.users.me.email  # => "you@example.com"
+client.auth.signout
 ```
 
-`signin` installs the returned token on the client. If you already have a
-token, pass it as `api_key` instead:
+Databasus 3.80 and later keep a sign-in as a server-side session in the
+`databasus_session` cookie: `signin` stores it as `client.session` and every
+request sends it back, keeping the renewed cookie the server answers with. A
+session lasts until it is signed out, so call `client.auth.signout` when an
+unattended job is done instead of leaving one session behind per run.
+
+Earlier versions answered a JWT instead, which `signin` installs as
+`client.api_key` and requests send as `Authorization: Bearer`. If you already
+have a token, pass it as `api_key` (or a session as `session:`):
 
 ```ruby
 client = DatabasusRuby::Client.new(
@@ -46,9 +52,11 @@ client = DatabasusRuby::Client.new(
 )
 ```
 
-`#signup` registers and installs the token the same way; both raise
-`DatabasusRuby::Error` if the response carries no token, and the result still
-exposes it as `result.token` if you want to keep it. OAuth code exchange lives
+`#signup` and `#verify_sign_in_code` install the session the same way; all
+three raise `DatabasusRuby::Error` if the response carries neither a session
+cookie nor a token. An account that needs an emailed code raises
+`SignInCodeRequiredError`; one that needs an authenticator app raises
+`SignInAuthenticatorRequiredError`, which an unattended client cannot answer. OAuth code exchange lives
 at `client.auth.github_callback` and `client.auth.google_callback`.
 
 ### Workspaces
