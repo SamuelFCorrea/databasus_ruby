@@ -22,5 +22,6 @@ RSpec.describe DatabasusRuby do
     expect(described_class::APIError).to be < described_class::Error
     expect(described_class::ConfigurationError).to be < described_class::Error
     expect(described_class::SignInCodeRequiredError).to be < described_class::Error
+    expect(described_class::SignInAuthenticatorRequiredError).to be < described_class::Error
   end
 end

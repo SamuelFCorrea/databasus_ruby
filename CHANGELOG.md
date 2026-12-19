@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
+Databasus 3.80 replaced the JWT that `POST /sessions` returned with a
+server-side session in the HttpOnly `databasus_session` cookie and dropped the
+`Authorization: Bearer` header, so 0.2.x fails every sign-in against it with
+"Databasus did not return a token". This release talks to both.
+
+### Added
+
+- `Client#session` (and `session:` on `Client.new`): the `databasus_session`
+  cookie, sent as `Cookie` on every request. A response that renews the cookie
+  updates it and one that deletes it clears it.
+- `Auth#signout` (`POST /sign-outs`), which ends the client's session.
+- `SignInAuthenticatorRequiredError`, raised by `Auth#signin` on the
+  `AUTHENTICATOR_CODE_REQUIRED` and `AUTHENTICATOR_SETUP_REQUIRED` outcomes.
+- `DatabasusRuby::SessionCookie`, which reads the cookie from a response.
+
+### Changed
+
+- `Auth#signin`, `#verify_sign_in_code` and `#signup` install the session
+  cookie when the response sets one, and fall back to the body's `token`
+  (`api_key`) for servers before 3.80. Installing one credential clears the
+  other.
+- A response with neither raises `DatabasusRuby::Error` "Databasus answered the
+  sign-in without a session cookie or a token".
+
 ## [0.2.1] - 2026-12-15
 
 ### Added

@@ -16,6 +16,22 @@ module DatabasusRuby
     def initialize: (pending_sign_in_id: String, email: String) -> void
   end
 
+  class SignInAuthenticatorRequiredError < Error
+    attr_reader outcome: String
+    attr_reader pending_sign_in_id: String
+
+    def initialize: (outcome: String, pending_sign_in_id: String) -> void
+  end
+
+  module SessionCookie
+    NAME: String
+    COOKIE_START: Regexp
+
+    def self.read: (untyped response) -> String?
+    def self.header: (String session) -> String
+    def self.deleted?: (String cookie) -> bool
+  end
+
   class APIError < Error
     STATUS_ERRORS: Hash[Integer, singleton(APIError)]
 
@@ -152,10 +168,12 @@ module DatabasusRuby
     attr_reader adapter: untyped
     attr_reader url: String
     attr_accessor api_key: String?
+    attr_accessor session: String?
     attr_accessor workspace_id: String?
 
     def initialize: (
       ?api_key: String?,
+      ?session: String?,
       ?url: String?,
       ?workspace_id: String?,
       ?adapter: untyped
@@ -186,6 +204,7 @@ module DatabasusRuby
 
     def prepare: (untyped req, ?params: payload?, ?headers: Hash[String, String]?) -> untyped
     def request_headers: (Hash[String, String]? extra) -> Hash[String, String]
+    def remember_session: (untyped response) -> void
     def normalize_url: (untyped url) -> String
     def stringify: (payload params) -> Hash[String, untyped]
 
@@ -208,6 +227,7 @@ module DatabasusRuby
     include Endpoint
 
     def signin: (email: String, password: String, ?cloudflare_turnstile_token: String?) -> Object
+    def signout: () -> true
     def verify_sign_in_code: (String pending_sign_in_id, code: String, ?cloudflare_turnstile_token: String?) -> Object
     def signup: (email: String, name: String, password: String, ?cloudflare_turnstile_token: String?) -> Object
     def request_password_reset: (email: String, ?cloudflare_turnstile_token: String?) -> true
@@ -215,7 +235,9 @@ module DatabasusRuby
 
     private
 
-    def authorize: (Object result) -> Object
+    def authorize: (untyped response, ?Object result) -> Object
+    def install_session: (String session) -> void
+    def install_token: (String? token) -> void
   end
 
   class BackupConfigs < Object

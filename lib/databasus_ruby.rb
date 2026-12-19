@@ -19,10 +19,12 @@ module DatabasusRuby
   autoload :Endpoint, "databasus_ruby/endpoint"
   autoload :Object, "databasus_ruby/object"
   autoload :Record, "databasus_ruby/record"
+  autoload :SessionCookie, "databasus_ruby/session_cookie"
 
   autoload :Error, "databasus_ruby/error"
   autoload :ConfigurationError, "databasus_ruby/error"
   autoload :SignInCodeRequiredError, "databasus_ruby/error"
+  autoload :SignInAuthenticatorRequiredError, "databasus_ruby/error"
   autoload :APIError, "databasus_ruby/error"
   autoload :BadRequestError, "databasus_ruby/error"
   autoload :AuthenticationError, "databasus_ruby/error"

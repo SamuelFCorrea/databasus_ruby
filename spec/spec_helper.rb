@@ -15,15 +15,21 @@ module ClientHelpers
   end
 
   # Stubs a JSON response for `path` relative to the API base.
-  def stub_api(method, path, status: 200, body: nil, request_body: nil, query: nil)
+  def stub_api(method, path, status: 200, body: nil, request_body: nil, query: nil, headers: {})
     stub = stub_request(method, api_url(path))
     stub = stub.with(query: query) if query
     stub = stub.with(body: request_body) if request_body
     stub.to_return(
       status: status,
       body: body.nil? ? "" : JSON.generate(body),
-      headers: { "Content-Type" => "application/json" }
+      headers: { "Content-Type" => "application/json" }.merge(headers)
     )
+  end
+
+  # The Set-Cookie header Databasus 3.80+ answers a completed sign-in with.
+  def session_cookie(value)
+    { "Set-Cookie" => "databasus_session=#{value}; Path=/; Expires=Sat, 19 Dec 2026 16:00:00 GMT; " \
+                      "HttpOnly; Secure; SameSite=Lax" }
   end
 end
 
